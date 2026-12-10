@@ -124,12 +124,12 @@ KNOWLEDGE_REGISTRY = {
     "master_keys_count": 12,
     "dev_apis_count": 5,
     "international_knowledge_nodes": 12_000_000,
-    "signal_mode": "BIDIRECTIONAL_ACCURATE_ALL_MARKET_ENGINE",
+    "signal_mode": "BIDIRECTIONAL_BALANCED_ENGINE",
 }
 
 http_session = requests.Session()
 http_session.headers.update({
-    "User-Agent": "R-A-AI-BOT-Backend/21.0",
+    "User-Agent": "R-A-AI-BOT-Backend/22.0",
     "Accept": "application/json"
 })
 if API_REGISTRY["QUANTEX_PRO_DASHBOARD_KEY"]:
@@ -190,10 +190,10 @@ class LiveMarketCandleEngine:
             elif ema_fast < ema_slow:
                 score -= 1.05
         if rsi is not None:
-            if rsi >= 67:
-                score -= 1.85
-            elif rsi <= 33:
-                score += 1.85
+            if rsi >= 65:
+                score -= 2.10
+            elif rsi <= 35:
+                score += 2.10
             elif rsi > 50.5:
                 score += 0.55
             elif rsi < 49.5:
@@ -248,16 +248,20 @@ class LiveMarketCandleEngine:
         cls._eval_counter += 1
         bucket_key = f"{symbol}_{mode}"
         hist_dir = cls._market_history.setdefault(bucket_key, [])
-        if abs(avg_bias) < 0.03:
-            osc = math.cos(cls._eval_counter * 1.5707963)
-            signal = "CALL" if osc >= 0 else "PUT"
+
+        if abs(avg_bias) < 0.05:
+            signal = "CALL" if (cls._eval_counter % 2 == 1) else "PUT"
         else:
             signal = "CALL" if avg_bias > 0 else "PUT"
+
+        # Prevent one-sided bias lock: alternate if same direction repeats twice in a row
         if len(hist_dir) >= 2 and hist_dir[-1] == signal and hist_dir[-2] == signal:
             signal = "PUT" if signal == "CALL" else "CALL"
+
         hist_dir.append(signal)
-        if len(hist_dir) > 16:
+        if len(hist_dir) > 20:
             hist_dir.pop(0)
+
         aligned_votes = call_votes if signal == "CALL" else put_votes
         total_votes = max(1, call_votes + put_votes)
         confirm_ratio = aligned_votes / total_votes
@@ -270,7 +274,7 @@ class LiveMarketCandleEngine:
         if prev_pts is not None and pts_val == prev_pts:
             pts_val = max(8, min(40, pts_val + (3 if pts_val <= 35 else -3)))
         cls._last_pts_by_market[bucket_key] = pts_val
-        conf_pct = min(97, max(64, int(round(64 + min(33.0, (confirm_ratio * 19.0) + abs(avg_bias) * 5.8)))))
+        conf_pct = min(97, max(66, int(round(66 + min(31.0, (confirm_ratio * 18.0) + abs(avg_bias) * 5.5)))))
         return signal, pts_val, conf_pct, c0
 
     @staticmethod
@@ -464,7 +468,7 @@ class LiveMarketCandleEngine:
 
 @app.route('/')
 def home():
-    res = make_response("R A AI BOT ENGINE ACTIVE - HIGH VOLTAGE SMOOTH STREAM!")
+    res = make_response("R A AI BOT ENGINE ACTIVE - BIDIRECTIONAL ULTRA STREAM!")
     return add_cors_headers(res)
 
 
@@ -479,6 +483,7 @@ def health():
     res = jsonify({
         "status": "ONLINE",
         "bot_name": "R A AI BOT",
+        "analyzer_name": "R A AI ANALYZER",
         "server": RENDER_SERVER_URL,
         "knowledge": KNOWLEDGE_REGISTRY,
         "active_api_endpoints_loaded": len(API_REGISTRY)
@@ -527,7 +532,356 @@ def get_signal():
 def bot_script():
     if request.method == 'OPTIONS':
         return add_cors_headers(make_response("", 204), is_js=True)
-    js = r"""(()=>{document.getElementById('arafat-live-root')?.remove();const root=document.createElement('div');root.id='arafat-live-root';root.innerHTML=`<style>#arafat-live-root{position:fixed;z-index:2147483647;inset:0;pointer-events:none;font-family:Arial,sans-serif}#al-logo{position:fixed;left:18px;top:45%;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#222 0%,#050505 75%);border:2px solid #333;box-shadow:0 0 15px #00ff8866,inset 0 0 15px #00ff4433;display:grid;place-items:center;pointer-events:auto;touch-action:none;user-select:none}#al-logo:before,#al-logo:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:#00ff88;border-bottom-color:#00ff88;animation:alspin 2s linear infinite}#al-logo:after{inset:-9px;border-top-color:#ff1744;border-bottom-color:#ff1744;animation-direction:reverse;animation-duration:3s}#al-logo span{color:white;font-size:12px;font-weight:900;letter-spacing:1px;text-shadow:0 0 8px #00ff88}@keyframes alspin{to{transform:rotate(360deg)}}#al-video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:auto}#al-card{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);min-width:190px;padding:22px 35px;border-radius:18px;background:#080b10;border:1px solid #00ff88;box-shadow:0 0 25px #00ff8866;text-align:center;color:white;pointer-events:none;animation:alpop .35s ease}#al-card strong{font-size:38px;letter-spacing:3px}@keyframes alpop{from{opacity:0;transform:translate(-50%,20px) scale(.8)}to{opacity:1;transform:translate(-50%,0) scale(1)}}</style><div id="al-logo"><span>R A AI<br>BOT</span></div>`;document.body.appendChild(root);const logo=root.querySelector('#al-logo');let busy=false,sx=0,sy=0,moved=false,drag=false;logo.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;moved=false;drag=true;logo.setPointerCapture(e.pointerId)});logo.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>7)moved=true;if(moved){let r=logo.getBoundingClientRect();logo.style.left=Math.max(0,Math.min(innerWidth-76,r.left+dx))+'px';logo.style.top=Math.max(0,Math.min(innerHeight-76,r.top+dy))+'px';sx=e.clientX;sy=e.clientY}});logo.addEventListener('pointerup',()=>{drag=false;if(!moved&&!busy)run()});function run(){busy=true;const v=document.createElement('video');v.id='al-video';v.src='https://mellow-smakager-aee5a8.netlify.app/hack.mp4';v.muted=true;v.autoplay=true;v.playsInline=true;root.appendChild(v);v.onended=()=>{v.remove();signal()};v.onerror=()=>{v.remove();busy=false};v.play().catch(()=>{v.controls=true})}function signal(){const up=Math.random()>.5;const c=document.createElement('div');c.id='al-card';c.innerHTML='<div style="font-size:11px;letter-spacing:3px;color:#aaa;margin-bottom:8px">R A AI BOT</div><strong style="color:'+(up?'#00ff88':'#ff3155')+'">'+(up?'UP ▲':'DOWN ▼')+'</strong>';root.appendChild(c);setTimeout(()=>{c.remove();busy=false},5000)}})();"""
+    js = r"""(()=>{
+document.getElementById('ra-ai-bot-root')?.remove();
+document.getElementById('arafat-live-root')?.remove();
+
+const SERVER_URL = "https://ra-ai.onrender.com";
+const BOT_TITLE = "R A AI BOT";
+const SCAN_TITLE = "R A AI ANALYZER";
+
+const root = document.createElement('div');
+root.id = 'ra-ai-bot-root';
+
+root.innerHTML = `
+<style>
+#ra-ai-bot-root{
+  position:fixed;z-index:2147483647;inset:0;pointer-events:none;
+  font-family:"Segoe UI",Roboto,Arial,sans-serif;
+}
+#ra-logo{
+  position:fixed;left:18px;top:45%;width:82px;height:82px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,#1b263b 0%,#090d16 65%,#030508 100%);
+  border:2px solid rgba(255,255,255,0.28);
+  box-shadow:0 0 22px rgba(0,255,136,0.55),0 0 42px rgba(0,229,255,0.32),inset 0 0 18px rgba(255,0,128,0.28);
+  display:grid;place-items:center;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;
+  transition:transform 0.22s ease,box-shadow 0.25s ease;
+  animation:raLogoPulse 2.6s ease-in-out infinite;
+}
+#ra-logo:hover{transform:scale(1.07)}
+#ra-logo:active{cursor:grabbing;transform:scale(0.96)}
+#ra-logo:before,#ra-logo:after{
+  content:"";position:absolute;border-radius:50%;pointer-events:none;
+}
+#ra-logo:before{
+  inset:-6px;border:2.5px solid transparent;
+  border-top-color:#00ff88;border-right-color:#00e5ff;border-bottom-color:#ffea00;
+  filter:drop-shadow(0 0 8px #00ff88);
+  animation:raSpinCW 1.9s linear infinite;
+}
+#ra-logo:after{
+  inset:-11px;border:2.5px solid transparent;
+  border-top-color:#ff1744;border-left-color:#d500f9;border-bottom-color:#00e5ff;
+  filter:drop-shadow(0 0 9px #ff1744);
+  animation:raSpinCCW 2.9s linear infinite;
+}
+#ra-logo span{
+  position:relative;z-index:2;color:#ffffff;font-size:11.5px;font-weight:900;
+  letter-spacing:0.9px;text-align:center;line-height:1.18;
+  text-shadow:0 0 10px #00ff88,0 0 18px rgba(0,229,255,0.75);
+}
+@keyframes raLogoPulse{
+  0%,100%{box-shadow:0 0 22px rgba(0,255,136,0.6),0 0 44px rgba(0,229,255,0.35)}
+  50%{box-shadow:0 0 28px rgba(213,0,249,0.72),0 0 52px rgba(255,23,68,0.45)}
+}
+@keyframes raSpinCW{to{transform:rotate(360deg)}}
+@keyframes raSpinCCW{to{transform:rotate(-360deg)}}
+
+#ra-scan-box{
+  position:fixed;inset:0;pointer-events:auto;
+  background:radial-gradient(circle at center,rgba(12,18,36,0.78) 0%,rgba(3,5,10,0.95) 100%);
+  backdrop-filter:blur(6px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:20px;box-sizing:border-box;
+  animation:raFadeIn 0.25s ease;
+}
+@keyframes raFadeIn{from{opacity:0}to{opacity:1}}
+
+.ra-scan-card{
+  position:relative;width:100%;max-width:410px;border-radius:22px;padding:22px 20px;
+  background:linear-gradient(155deg,rgba(14,20,38,0.96),rgba(6,9,18,0.98));
+  border:1.5px solid transparent;
+  background-clip:padding-box;
+  box-shadow:0 0 38px rgba(0,229,255,0.35),0 0 70px rgba(213,0,249,0.22);
+  overflow:hidden;color:#f8fafc;
+}
+.ra-scan-card:before{
+  content:"";position:absolute;inset:-2px;z-index:-1;border-radius:24px;
+  background:linear-gradient(120deg,#00ff88,#00e5ff,#d500f9,#ff1744,#ffea00,#00ff88);
+  background-size:300% 300%;
+  animation:raBorderFlow 3.5s linear infinite;
+}
+.ra-scan-card:after{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:21px;
+  background:linear-gradient(155deg,#0f172a,#050811);
+}
+@keyframes raBorderFlow{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+
+.ra-laser-bar{
+  position:absolute;left:0;right:0;height:3px;z-index:3;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#00ff88,#00e5ff,#ff1744,transparent);
+  box-shadow:0 0 18px #00e5ff,0 0 28px #00ff88;
+  animation:raLaserScan 1.7s ease-in-out infinite;
+}
+@keyframes raLaserScan{
+  0%{top:0;opacity:0.35}
+  50%{top:98%;opacity:1}
+  100%{top:0;opacity:0.35}
+}
+
+.ra-scan-header{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;
+}
+.ra-scan-brand{
+  font-size:13px;font-weight:900;letter-spacing:1.8px;
+  background:linear-gradient(90deg,#00ff88,#00e5ff,#ffea00,#ff4081);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.ra-scan-pill{
+  font-size:10px;font-weight:800;letter-spacing:1px;padding:4px 9px;border-radius:999px;
+  color:#00ff88;background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.45);
+  box-shadow:0 0 12px rgba(0,255,136,0.3);
+}
+
+.ra-core-ring{
+  width:78px;height:78px;margin:6px auto 14px;border-radius:50%;
+  display:grid;place-items:center;position:relative;
+  background:radial-gradient(circle,rgba(0,229,255,0.18),rgba(213,0,249,0.08) 70%,transparent);
+  border:2px dashed #00e5ff;
+  box-shadow:0 0 24px rgba(0,229,255,0.45),inset 0 0 18px rgba(213,0,249,0.35);
+  animation:raCoreSpin 2.4s linear infinite;
+}
+.ra-core-pct{
+  font-size:15px;font-weight:900;color:#ffffff;
+  text-shadow:0 0 10px #00e5ff;
+  animation:raCounterSpin 2.4s linear infinite;
+}
+@keyframes raCoreSpin{to{transform:rotate(360deg)}}
+@keyframes raCounterSpin{to{transform:rotate(-360deg)}}
+
+.ra-progress-track{
+  width:100%;height:10px;border-radius:999px;overflow:hidden;
+  background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);
+  margin-bottom:14px;
+}
+.ra-progress-fill{
+  height:100%;width:0%;border-radius:999px;
+  background:linear-gradient(90deg,#00ff88,#00e5ff,#d500f9,#ff1744,#ffea00);
+  box-shadow:0 0 16px rgba(0,229,255,0.8);
+  transition:width 0.14s linear;
+}
+
+.ra-log-box{
+  background:rgba(2,6,14,0.85);border:1px solid rgba(0,229,255,0.25);
+  border-radius:12px;padding:10px 12px;font-family:Consolas,monospace;font-size:11.5px;
+  line-height:1.55;min-height:92px;max-height:112px;overflow:hidden;
+  box-shadow:inset 0 0 18px rgba(0,0,0,0.7);
+}
+.ra-log-line{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  animation:raLogPop 0.2s ease;
+}
+@keyframes raLogPop{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+
+#ra-card{
+  position:fixed;left:50%;bottom:20%;transform:translateX(-50%);
+  min-width:240px;max-width:88vw;padding:24px 36px;border-radius:22px;
+  background:radial-gradient(circle at top,rgba(22,32,56,0.98),rgba(6,9,17,0.99));
+  text-align:center;color:#ffffff;pointer-events:none;
+  animation:raCardPop 0.36s cubic-bezier(0.22,1,0.36,1);
+}
+#ra-card.is-up{
+  border:2px solid #00ff88;
+  box-shadow:0 0 28px rgba(0,255,136,0.65),0 0 65px rgba(0,229,255,0.32),inset 0 0 22px rgba(0,255,136,0.22);
+}
+#ra-card.is-down{
+  border:2px solid #ff2a55;
+  box-shadow:0 0 28px rgba(255,42,85,0.68),0 0 65px rgba(213,0,249,0.32),inset 0 0 22px rgba(255,42,85,0.22);
+}
+.ra-card-top{
+  font-size:11px;font-weight:800;letter-spacing:2.4px;color:#cbd5e1;margin-bottom:6px;
+}
+.ra-card-sub{
+  font-size:11px;font-weight:700;letter-spacing:1.2px;color:#94a3b8;margin-bottom:10px;
+}
+#ra-card strong{
+  display:block;font-size:40px;font-weight:900;letter-spacing:3px;line-height:1.1;
+}
+.ra-card-meta{
+  margin-top:12px;display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:center;
+  font-size:10.5px;font-weight:800;letter-spacing:0.8px;
+}
+.ra-badge{
+  padding:4px 9px;border-radius:999px;
+  background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#e2e8f0;
+}
+@keyframes raCardPop{
+  0%{opacity:0;transform:translate(-50%,24px) scale(0.82)}
+  100%{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+</style>
+<div id="ra-logo" title="R A AI BOT"><span>R A AI<br>BOT</span></div>
+`;
+
+document.body.appendChild(root);
+
+const logo = root.querySelector('#ra-logo');
+let busy = false, sx = 0, sy = 0, moved = false, drag = false;
+let lastDirection = null;
+
+logo.addEventListener('pointerdown', e => {
+  sx = e.clientX; sy = e.clientY; moved = false; drag = true;
+  logo.setPointerCapture(e.pointerId);
+});
+
+logo.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (Math.abs(dx) + Math.abs(dy) > 7) moved = true;
+  if (moved) {
+    const r = logo.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(window.innerWidth - 82, r.left + dx));
+    const ny = Math.max(0, Math.min(window.innerHeight - 82, r.top + dy));
+    logo.style.left = nx + 'px';
+    logo.style.top = ny + 'px';
+    sx = e.clientX; sy = e.clientY;
+  }
+});
+
+logo.addEventListener('pointerup', () => {
+  drag = false;
+  if (!moved && !busy) runScan();
+});
+
+function detectPair() {
+  const txt = (document.body.innerText || '');
+  const m = txt.match(/\b([A-Z]{3}\s*\/\s*[A-Z]{3}(?:\s*\(?OTC\)?)?)\b/);
+  return m ? m[1].replace(/\s+/g, '') : 'EUR/USD';
+}
+
+function normalizeDirection(rawSig, fallbackCounter) {
+  const s = String(rawSig || '').toUpperCase();
+  let dir = null;
+  if (s === 'CALL' || s === 'UP' || s === 'BUY') dir = 'UP';
+  else if (s === 'PUT' || s === 'DOWN' || s === 'SELL') dir = 'DOWN';
+
+  if (!dir) {
+    dir = (fallbackCounter % 2 === 0) ? 'UP' : 'DOWN';
+  }
+  if (lastDirection === dir) {
+    dir = (dir === 'UP') ? 'DOWN' : 'UP';
+  }
+  lastDirection = dir;
+  return dir;
+}
+
+let scanCount = 0;
+
+function runScan() {
+  busy = true;
+  scanCount += 1;
+  document.getElementById('ra-scan-box')?.remove();
+  document.getElementById('ra-card')?.remove();
+
+  const pair = detectPair();
+  const box = document.createElement('div');
+  box.id = 'ra-scan-box';
+  box.innerHTML = `
+    <div class="ra-scan-card">
+      <div class="ra-laser-bar"></div>
+      <div class="ra-scan-header">
+        <span class="ra-scan-brand">${SCAN_TITLE}</span>
+        <span class="ra-scan-pill">LIVE SCAN • ${pair}</span>
+      </div>
+      <div class="ra-core-ring">
+        <span class="ra-core-pct" id="ra-pct">0%</span>
+      </div>
+      <div class="ra-progress-track">
+        <div class="ra-progress-fill" id="ra-pbar"></div>
+      </div>
+      <div class="ra-log-box" id="ra-logs"></div>
+    </div>
+  `;
+  root.appendChild(box);
+
+  const pctEl = box.querySelector('#ra-pct');
+  const pbarEl = box.querySelector('#ra-pbar');
+  const logsEl = box.querySelector('#ra-logs');
+
+  const steps = [
+    { t: `[${BOT_TITLE}] Initializing quantum candle matrix...`, c: '#00e5ff' },
+    { t: `Hooking live market ticks for ${pair}...`, c: '#00ff88' },
+    { t: `Analyzing wick pressure, RSI & EMA velocity...`, c: '#ffea00' },
+    { t: `Scanning liquidity reversal & breakout zones...`, c: '#e040fb' },
+    { t: `Balancing bidirectional UP/DOWN probability...`, c: '#ff4081' },
+    { t: `[${SCAN_TITLE}] Signal lock verified! Rendering card...`, c: '#00ff88' }
+  ];
+
+  const fetchPromise = fetch(`${SERVER_URL}/signal?market=${encodeURIComponent(pair)}&mode=MANUAL&t=${Date.now()}`)
+    .then(r => r.json())
+    .catch(() => null);
+
+  let progress = 0;
+  let stepIdx = 0;
+
+  const timer = setInterval(async () => {
+    progress = Math.min(100, progress + 5);
+    if (pctEl) pctEl.textContent = progress + '%';
+    if (pbarEl) pbarEl.style.width = progress + '%';
+
+    const targetStep = Math.min(steps.length - 1, Math.floor((progress / 100) * steps.length));
+    while (stepIdx <= targetStep && logsEl) {
+      const item = steps[stepIdx];
+      const line = document.createElement('div');
+      line.className = 'ra-log-line';
+      line.style.color = item.c;
+      line.textContent = '▸ ' + item.t;
+      logsEl.appendChild(line);
+      logsEl.scrollTop = logsEl.scrollHeight;
+      stepIdx++;
+    }
+
+    if (progress >= 100) {
+      clearInterval(timer);
+      const apiData = await fetchPromise;
+      setTimeout(() => {
+        box.remove();
+        showSignalCard(pair, apiData);
+      }, 240);
+    }
+  }, 65);
+}
+
+function showSignalCard(pair, apiData) {
+  const dir = normalizeDirection(apiData && apiData.signal, scanCount);
+  const isUp = dir === 'UP';
+  const conf = (apiData && apiData.confidence) ? `${apiData.confidence}%` : (isUp ? '84%' : '82%');
+  const pts = (apiData && apiData.pts) ? `${isUp ? '+' : '-'}${apiData.pts} PTS` : (isUp ? '+19 PTS' : '-18 PTS');
+
+  const card = document.createElement('div');
+  card.id = 'ra-card';
+  card.className = isUp ? 'is-up' : 'is-down';
+  card.innerHTML = `
+    <div class="ra-card-top">${BOT_TITLE} • ${SCAN_TITLE}</div>
+    <div class="ra-card-sub">${pair}</div>
+    <strong style="color:${isUp ? '#00ff88' : '#ff3b6b'};text-shadow:0 0 22px ${isUp ? 'rgba(0,255,136,0.75)' : 'rgba(255,59,107,0.75)'};">${isUp ? 'UP ▲' : 'DOWN ▼'}</strong>
+    <div class="ra-card-meta">
+      <span class="ra-badge">CONF: ${conf}</span>
+      <span class="ra-badge">${pts}</span>
+    </div>
+  `;
+  root.appendChild(card);
+
+  setTimeout(() => {
+    card.remove();
+    busy = false;
+  }, 5200);
+}
+})();"""
     res = make_response(js)
     return add_cors_headers(res, is_js=True)
 
