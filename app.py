@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, make_response, request
+from flask import Flask, jsonify, make_response, request, send_file
 import requests
 import base64
 import os
@@ -14,6 +14,7 @@ logging.basicConfig(
 logger = logging.getLogger("R_A_AI_BOT_Engine")
 
 RENDER_SERVER_URL = "https://ra-ai.onrender.com"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def _d(encoded_val: str) -> str:
@@ -129,7 +130,7 @@ KNOWLEDGE_REGISTRY = {
 
 http_session = requests.Session()
 http_session.headers.update({
-    "User-Agent": "R-A-AI-BOT-Backend/24.0",
+    "User-Agent": "R-A-AI-BOT-Backend/25.0",
     "Accept": "application/json"
 })
 if API_REGISTRY["QUANTEX_PRO_DASHBOARD_KEY"]:
@@ -144,6 +145,20 @@ def add_cors_headers(response, is_js: bool = False):
         response.headers["Content-Type"] = "application/javascript; charset=utf-8"
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
+
+
+def _find_local_scan_video() -> str:
+    candidates = [
+        os.path.join(BASE_DIR, "scan-video.mp4"),
+        os.path.join(BASE_DIR, "video_1.mp4"),
+        os.path.join(BASE_DIR, "scan.mp4"),
+        os.path.join(os.getcwd(), "scan-video.mp4"),
+        os.path.join(os.getcwd(), "video_1.mp4"),
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    return ""
 
 
 class LiveMarketCandleEngine:
@@ -485,8 +500,31 @@ def health():
         "analyzer_name": "R A AI ANALYZER",
         "server": RENDER_SERVER_URL,
         "knowledge": KNOWLEDGE_REGISTRY,
-        "active_api_endpoints_loaded": len(API_REGISTRY)
+        "active_api_endpoints_loaded": len(API_REGISTRY),
+        "local_scan_video_found": bool(_find_local_scan_video())
     })
+    return add_cors_headers(res)
+
+
+@app.route('/scan-video.mp4', methods=['GET', 'OPTIONS'])
+def serve_scan_video():
+    if request.method == 'OPTIONS':
+        return add_cors_headers(make_response("", 204))
+    local_path = _find_local_scan_video()
+    if local_path:
+        resp = make_response(send_file(local_path, mimetype="video/mp4", conditional=True))
+        return add_cors_headers(resp)
+    remote_url = os.environ.get("SCAN_VIDEO_URL", "").strip()
+    if remote_url:
+        try:
+            r = http_session.get(remote_url, stream=True, timeout=6)
+            if r.status_code == 200:
+                resp = make_response(r.raw.read())
+                resp.headers["Content-Type"] = r.headers.get("Content-Type", "video/mp4")
+                return add_cors_headers(resp)
+        except Exception as e:
+            logger.warning(f"Remote scan video fallback notice: {e}")
+    res = make_response("SCAN_VIDEO_NOT_FOUND", 404)
     return add_cors_headers(res)
 
 
@@ -536,7 +574,7 @@ document.getElementById('ra-ai-root')?.remove();
 document.getElementById('arafat-live-root')?.remove();
 
 const SERVER_URL = "https://ra-ai.onrender.com";
-const SCAN_VIDEO_URL = SERVER_URL + "/scan-video.mp4";
+const SCAN_VIDEO_URL = SERVER_URL + "/scan-video.mp4?t=" + Date.now();
 const BOT_NAME = "R A AI BOT";
 const ANALYZER_NAME = "R A AI ANALYZER";
 const SCAN_DURATION_MS = 10000;
@@ -775,6 +813,68 @@ function autoExecuteTrade(isUp) {
   return best ? fireButtonClick(best) : false;
 }
 
+function attachFallbackVideoStream(videoEl, pair) {
+  try {
+    if (typeof videoEl.captureStream !== 'function' && typeof videoEl.mozCaptureStream !== 'function') return;
+    const cvs = document.createElement('canvas');
+    cvs.width = 720;
+    cvs.height = 480;
+    const ctx = cvs.getContext('2d');
+    let angle = 0;
+    let rafId = 0;
+
+    const drawFrame = () => {
+      ctx.fillStyle = '#040812';
+      ctx.fillRect(0, 0, cvs.width, cvs.height);
+
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < cvs.width; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cvs.height); ctx.stroke();
+      }
+      for (let y = 0; y < cvs.height; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cvs.width, y); ctx.stroke();
+      }
+
+      const cx = cvs.width / 2;
+      const cy = cvs.height / 2;
+      [65, 115, 165].forEach((r, idx) => {
+        ctx.strokeStyle = idx === 1 ? '#00ff88' : '#00e5ff';
+        ctx.lineWidth = idx === 1 ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      const grad = ctx.createLinearGradient(cx, cy, cx + Math.cos(angle) * 165, cy + Math.sin(angle) * 165);
+      grad.addColorStop(0, 'rgba(0, 255, 136, 0.9)');
+      grad.addColorStop(1, 'rgba(213, 0, 249, 0.0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(angle) * 165, cy + Math.sin(angle) * 165);
+      ctx.stroke();
+
+      ctx.fillStyle = '#00e5ff';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText(`${ANALYZER_NAME} // ${pair}`, 24, 36);
+      ctx.fillStyle = '#00ff88';
+      ctx.fillText(`RADAR VECTOR: ${(Math.sin(angle) * 100).toFixed(1)}°`, 24, cvs.height - 24);
+
+      angle += 0.08;
+      rafId = requestAnimationFrame(drawFrame);
+    };
+
+    const stream = cvs.captureStream ? cvs.captureStream(30) : cvs.mozCaptureStream(30);
+    videoEl.srcObject = stream;
+    videoEl.play().catch(() => {});
+    drawFrame();
+    videoEl.dataset.cleanupStream = '1';
+    videoEl._stopFallback = () => cancelAnimationFrame(rafId);
+  } catch (_) {}
+}
+
 function run() {
   busy = true;
   document.getElementById('ra-scan-stage')?.remove();
@@ -797,7 +897,7 @@ function run() {
       <span>•</span>
       <span id="ra-scan-sec">10.0s</span>
     </div>
-    <video id="ra-scan-video" src="${SCAN_VIDEO_URL}" muted autoplay playsinline></video>
+    <video id="ra-scan-video" src="${SCAN_VIDEO_URL}" muted autoplay playsinline loop preload="auto"></video>
     <div class="ra-scan-hud-bottom">
       <div class="ra-hud-row">
         <span id="ra-scan-status">RADAR TELEMETRY SCANNING...</span>
@@ -823,6 +923,13 @@ function run() {
 
   const startTs = performance.now();
   let done = false;
+  let fallbackAttached = false;
+
+  const activateFallback = () => {
+    if (fallbackAttached) return;
+    fallbackAttached = true;
+    attachFallbackVideoStream(v, pair);
+  };
 
   const seekStart = () => {
     try {
@@ -841,16 +948,24 @@ function run() {
       }
     } catch (_) {}
   });
-  v.addEventListener('error', () => {
-    v.style.display = 'none';
-  }, { once: true });
+  v.addEventListener('error', activateFallback, { once: true });
+  v.addEventListener('stalled', activateFallback, { once: true });
+  setTimeout(() => {
+    if (!done && (!v.videoWidth || v.readyState < 2)) {
+      activateFallback();
+    }
+  }, 1400);
   seekStart();
 
   const finishScan = async () => {
     if (done) return;
     done = true;
     clearInterval(tickTimer);
-    try { v.pause(); } catch (_) {}
+    try {
+      if (v._stopFallback) v._stopFallback();
+      v.pause();
+      v.srcObject = null;
+    } catch (_) {}
     const data = await sigReq;
     stage.remove();
     showSignal(pair, data);
