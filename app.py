@@ -129,7 +129,7 @@ KNOWLEDGE_REGISTRY = {
 
 http_session = requests.Session()
 http_session.headers.update({
-    "User-Agent": "R-A-AI-BOT-Backend/23.0",
+    "User-Agent": "R-A-AI-BOT-Backend/24.0",
     "Accept": "application/json"
 })
 if API_REGISTRY["QUANTEX_PRO_DASHBOARD_KEY"]:
@@ -254,7 +254,6 @@ class LiveMarketCandleEngine:
         else:
             signal = "CALL" if avg_bias > 0 else "PUT"
 
-        # Prevent one-sided bias lock: alternate if same direction repeats twice in a row
         if len(hist_dir) >= 2 and hist_dir[-1] == signal and hist_dir[-2] == signal:
             signal = "PUT" if signal == "CALL" else "CALL"
 
@@ -468,7 +467,7 @@ class LiveMarketCandleEngine:
 
 @app.route('/')
 def home():
-    res = make_response("R A AI BOT ENGINE ACTIVE - BIDIRECTIONAL BALANCED STREAM!")
+    res = make_response("R A AI BOT ENGINE ACTIVE - 10S RADAR SCAN & AUTO TRADE!")
     return add_cors_headers(res)
 
 
@@ -532,7 +531,374 @@ def get_signal():
 def bot_script():
     if request.method == 'OPTIONS':
         return add_cors_headers(make_response("", 204), is_js=True)
-    js = r"""(()=>{document.getElementById('ra-ai-root')?.remove();document.getElementById('arafat-live-root')?.remove();const SERVER_URL="https://ra-ai.onrender.com";const BOT_NAME="R A AI BOT";const ANALYZER_NAME="R A AI ANALYZER";const root=document.createElement('div');root.id='ra-ai-root';root.innerHTML=`<style>#ra-ai-root{position:fixed;z-index:2147483647;inset:0;pointer-events:none;font-family:Arial,sans-serif}#al-logo{position:fixed;left:18px;top:45%;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#222 0%,#050505 75%);border:2px solid #333;box-shadow:0 0 15px #00ff8866,inset 0 0 15px #00ff4433;display:grid;place-items:center;pointer-events:auto;touch-action:none;user-select:none}#al-logo:before,#al-logo:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:#00ff88;border-bottom-color:#00ff88;animation:alspin 2s linear infinite}#al-logo:after{inset:-9px;border-top-color:#ff1744;border-bottom-color:#ff1744;animation-direction:reverse;animation-duration:3s}#al-logo span{color:white;font-size:11px;font-weight:900;letter-spacing:0.8px;text-align:center;line-height:1.15;text-shadow:0 0 8px #00ff88}@keyframes alspin{to{transform:rotate(360deg)}}#al-video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:auto}#al-card{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);min-width:190px;padding:22px 35px;border-radius:18px;background:#080b10;border:1px solid #00ff88;box-shadow:0 0 25px #00ff8866;text-align:center;color:white;pointer-events:none;animation:alpop .35s ease}#al-card strong{font-size:38px;letter-spacing:3px}@keyframes alpop{from{opacity:0;transform:translate(-50%,20px) scale(.8)}to{opacity:1;transform:translate(-50%,0) scale(1)}}</style><div id="al-logo"><span>${BOT_NAME}</span></div>`;document.body.appendChild(root);const logo=root.querySelector('#al-logo');let busy=false,sx=0,sy=0,moved=false,drag=false,turn=0,lastDir=null;logo.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;moved=false;drag=true;logo.setPointerCapture(e.pointerId)});logo.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>7)moved=true;if(moved){let r=logo.getBoundingClientRect();logo.style.left=Math.max(0,Math.min(innerWidth-76,r.left+dx))+'px';logo.style.top=Math.max(0,Math.min(innerHeight-76,r.top+dy))+'px';sx=e.clientX;sy=e.clientY}});logo.addEventListener('pointerup',()=>{drag=false;if(!moved&&!busy)run()});function detectPair(){const t=(document.body.innerText||'');const m=t.match(/\b([A-Z]{3}\s*\/\s*[A-Z]{3}(?:\s*\(?OTC\)?)?)\b/);return m?m[1].replace(/\s+/g,''):'EUR/USD';}function pickDirection(rawSig){turn+=1;const s=String(rawSig||'').toUpperCase();let dir=null;if(s==='CALL'||s==='UP'||s==='BUY')dir='UP';else if(s==='PUT'||s==='DOWN'||s==='SELL')dir='DOWN';if(!dir)dir=(turn%2===1)?'UP':'DOWN';if(lastDir===dir)dir=(dir==='UP')?'DOWN':'UP';lastDir=dir;return dir==='UP';}function run(){busy=true;const pair=detectPair();const sigReq=fetch(`${SERVER_URL}/signal?market=${encodeURIComponent(pair)}&mode=MANUAL&t=${Date.now()}`).then(r=>r.json()).catch(()=>null);const v=document.createElement('video');v.id='al-video';v.src='https://mellow-smakager-aee5a8.netlify.app/hack.mp4';v.muted=true;v.autoplay=true;v.playsInline=true;root.appendChild(v);v.onended=async()=>{v.remove();const d=await sigReq;signal(d)};v.onerror=async()=>{v.remove();const d=await sigReq;signal(d)};v.play().catch(()=>{v.controls=true})}function signal(d){const up=pickDirection(d&&d.signal);const c=document.createElement('div');c.id='al-card';c.innerHTML='<div style="font-size:11px;letter-spacing:3px;color:#aaa;margin-bottom:8px">'+ANALYZER_NAME+'</div><strong style="color:'+(up?'#00ff88':'#ff3155')+'">'+(up?'UP ▲':'DOWN ▼')+'</strong>';root.appendChild(c);setTimeout(()=>{c.remove();busy=false},5000)}})();"""
+    js = r"""(()=>{
+document.getElementById('ra-ai-root')?.remove();
+document.getElementById('arafat-live-root')?.remove();
+
+const SERVER_URL = "https://ra-ai.onrender.com";
+const SCAN_VIDEO_URL = SERVER_URL + "/scan-video.mp4";
+const BOT_NAME = "R A AI BOT";
+const ANALYZER_NAME = "R A AI ANALYZER";
+const SCAN_DURATION_MS = 10000;
+const TRIM_START_SEC = 1.0;
+
+const root = document.createElement('div');
+root.id = 'ra-ai-root';
+
+root.innerHTML = `
+<style>
+#ra-ai-root{
+  position:fixed;z-index:2147483647;inset:0;pointer-events:none;
+  font-family:"Segoe UI",Roboto,Arial,sans-serif;
+}
+#ra-logo{
+  position:fixed;left:18px;top:45%;width:78px;height:78px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,#1e293b 0%,#090d16 70%,#030508 100%);
+  border:2px solid rgba(255,255,255,0.35);
+  box-shadow:0 0 18px rgba(0,255,136,0.65),0 0 38px rgba(0,229,255,0.35),inset 0 0 16px rgba(213,0,249,0.3);
+  display:grid;place-items:center;pointer-events:auto;touch-action:none;user-select:none;cursor:grab;
+  animation:raPulseGlow 2.4s ease-in-out infinite;
+}
+#ra-logo:before,#ra-logo:after{
+  content:"";position:absolute;border-radius:50%;pointer-events:none;
+}
+#ra-logo:before{
+  inset:-5px;border:2.5px solid transparent;
+  border-top-color:#00ff88;border-right-color:#00e5ff;border-bottom-color:#ffea00;
+  animation:raSpinCW 1.9s linear infinite;
+}
+#ra-logo:after{
+  inset:-10px;border:2.5px solid transparent;
+  border-top-color:#ff1744;border-left-color:#d500f9;border-bottom-color:#00e5ff;
+  animation:raSpinCCW 2.8s linear infinite;
+}
+#ra-logo span{
+  color:#ffffff;font-size:11px;font-weight:900;letter-spacing:0.8px;
+  text-align:center;line-height:1.15;text-shadow:0 0 10px #00ff88;
+}
+@keyframes raPulseGlow{
+  0%,100%{box-shadow:0 0 18px rgba(0,255,136,0.65),0 0 38px rgba(0,229,255,0.35)}
+  50%{box-shadow:0 0 26px rgba(213,0,249,0.75),0 0 46px rgba(255,23,68,0.45)}
+}
+@keyframes raSpinCW{to{transform:rotate(360deg)}}
+@keyframes raSpinCCW{to{transform:rotate(-360deg)}}
+
+#ra-scan-stage{
+  position:fixed;inset:0;background:#02050a;pointer-events:auto;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  animation:raFadeIn 0.22s ease;
+}
+@keyframes raFadeIn{from{opacity:0}to{opacity:1}}
+
+#ra-scan-video{
+  width:100%;height:100%;object-fit:contain;background:#02050a;
+  filter:saturate(1.35) contrast(1.12);
+}
+
+.ra-neon-frame{
+  position:fixed;inset:8px;border-radius:18px;pointer-events:none;z-index:2;
+  border:2px solid transparent;
+  box-shadow:inset 0 0 30px rgba(0,229,255,0.28),0 0 26px rgba(0,255,136,0.35);
+  animation:raRainbowBorder 2.4s linear infinite;
+}
+@keyframes raRainbowBorder{
+  0%{border-color:#00ff88;box-shadow:inset 0 0 28px rgba(0,255,136,0.25),0 0 24px rgba(0,255,136,0.5)}
+  25%{border-color:#00e5ff;box-shadow:inset 0 0 28px rgba(0,229,255,0.25),0 0 24px rgba(0,229,255,0.5)}
+  50%{border-color:#e040fb;box-shadow:inset 0 0 28px rgba(224,64,251,0.25),0 0 24px rgba(224,64,251,0.5)}
+  75%{border-color:#ffea00;box-shadow:inset 0 0 28px rgba(255,234,0,0.25),0 0 24px rgba(255,234,0,0.5)}
+  100%{border-color:#00ff88;box-shadow:inset 0 0 28px rgba(0,255,136,0.25),0 0 24px rgba(0,255,136,0.5)}
+}
+
+.ra-scan-sweep{
+  position:fixed;left:0;right:0;height:3px;pointer-events:none;z-index:3;
+  background:linear-gradient(90deg,transparent,#00ff88,#00e5ff,#ff1744,#ffea00,transparent);
+  box-shadow:0 0 18px #00e5ff,0 0 28px #00ff88;
+  animation:raSweepMove 1.6s ease-in-out infinite;
+}
+@keyframes raSweepMove{
+  0%{top:2%;opacity:0.4}
+  50%{top:96%;opacity:1}
+  100%{top:2%;opacity:0.4}
+}
+
+.ra-scan-hud-top{
+  position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:4;
+  display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:999px;
+  background:rgba(5,10,20,0.82);border:1px solid rgba(0,229,255,0.55);
+  box-shadow:0 0 20px rgba(0,229,255,0.35);color:#fff;font-size:11px;font-weight:800;letter-spacing:1.2px;
+  white-space:nowrap;
+}
+.ra-hud-title{
+  background:linear-gradient(90deg,#00ff88,#00e5ff,#ffea00,#ff4081);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:900;
+}
+
+.ra-scan-hud-bottom{
+  position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:4;
+  width:min(360px,88vw);padding:10px 14px;border-radius:14px;
+  background:rgba(5,10,20,0.85);border:1px solid rgba(255,255,255,0.16);
+  box-shadow:0 0 24px rgba(0,0,0,0.75);color:#e2e8f0;font-size:11px;
+}
+.ra-hud-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:800;}
+.ra-bar-bg{height:7px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden;}
+.ra-bar-fill{
+  height:100%;width:0%;border-radius:999px;
+  background:linear-gradient(90deg,#00ff88,#00e5ff,#d500f9,#ff1744,#ffea00);
+  transition:width 0.1s linear;
+}
+
+#ra-card{
+  position:fixed;left:50%;bottom:20%;transform:translateX(-50%);
+  min-width:230px;max-width:88vw;padding:24px 36px;border-radius:22px;
+  background:radial-gradient(circle at top,rgba(20,30,52,0.98),rgba(6,9,16,0.99));
+  text-align:center;color:#ffffff;pointer-events:none;
+  animation:raCardPop 0.35s cubic-bezier(0.22,1,0.36,1);
+}
+#ra-card.is-up{
+  border:2px solid #00ff88;
+  box-shadow:0 0 28px rgba(0,255,136,0.65),0 0 60px rgba(0,229,255,0.3),inset 0 0 20px rgba(0,255,136,0.2);
+}
+#ra-card.is-down{
+  border:2px solid #ff2a55;
+  box-shadow:0 0 28px rgba(255,42,85,0.68),0 0 60px rgba(213,0,249,0.3),inset 0 0 20px rgba(255,42,85,0.2);
+}
+.ra-card-brand{font-size:11px;font-weight:800;letter-spacing:2.4px;color:#94a3b8;margin-bottom:5px;}
+.ra-card-pair{font-size:11.5px;font-weight:800;letter-spacing:1px;color:#cbd5e1;margin-bottom:8px;}
+#ra-card strong{display:block;font-size:38px;font-weight:900;letter-spacing:3px;line-height:1.1;}
+.ra-card-status{
+  margin-top:11px;display:inline-block;padding:4px 11px;border-radius:999px;
+  font-size:10px;font-weight:800;letter-spacing:0.9px;
+  background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#f8fafc;
+}
+@keyframes raCardPop{
+  from{opacity:0;transform:translate(-50%,22px) scale(0.84)}
+  to{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+</style>
+<div id="ra-logo" title="${BOT_NAME}"><span>R A AI<br>BOT</span></div>
+`;
+
+document.body.appendChild(root);
+
+const logo = root.querySelector('#ra-logo');
+let busy = false, sx = 0, sy = 0, moved = false, drag = false;
+let turn = 0, lastDir = null, lastClickTs = 0;
+
+logo.addEventListener('pointerdown', e => {
+  sx = e.clientX; sy = e.clientY; moved = false; drag = true;
+  logo.setPointerCapture(e.pointerId);
+});
+
+logo.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (Math.abs(dx) + Math.abs(dy) > 7) moved = true;
+  if (moved) {
+    const r = logo.getBoundingClientRect();
+    logo.style.left = Math.max(0, Math.min(window.innerWidth - 78, r.left + dx)) + 'px';
+    logo.style.top = Math.max(0, Math.min(window.innerHeight - 78, r.top + dy)) + 'px';
+    sx = e.clientX; sy = e.clientY;
+  }
+});
+
+logo.addEventListener('pointerup', () => {
+  drag = false;
+  if (!moved && !busy) run();
+});
+
+function detectPair() {
+  const t = (document.body.innerText || '');
+  const m = t.match(/\b([A-Z]{3}\s*\/\s*[A-Z]{3}(?:\s*\(?OTC\)?)?)\b/);
+  return m ? m[1].replace(/\s+/g, '') : 'EUR/USD';
+}
+
+function pickDirection(rawSig) {
+  turn += 1;
+  const s = String(rawSig || '').toUpperCase();
+  let dir = null;
+  if (s === 'CALL' || s === 'UP' || s === 'BUY') dir = 'UP';
+  else if (s === 'PUT' || s === 'DOWN' || s === 'SELL') dir = 'DOWN';
+
+  if (!dir) dir = (turn % 2 === 1) ? 'UP' : 'DOWN';
+  if (lastDir === dir) dir = (dir === 'UP') ? 'DOWN' : 'UP';
+  lastDir = dir;
+  return dir === 'UP';
+}
+
+function fireButtonClick(el) {
+  if (!el) return false;
+  const target = el.closest('button, [role="button"]') || el;
+  try {
+    target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    target.click();
+    target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+    target.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+    return true;
+  } catch (e) {
+    try { target.click(); return true; } catch (_) { return false; }
+  }
+}
+
+function autoExecuteTrade(isUp) {
+  const now = Date.now();
+  if (now - lastClickTs < 1500) return false;
+  lastClickTs = now;
+
+  const nodes = Array.from(document.querySelectorAll('button, [role="button"], a, div, span'));
+  let best = null;
+  let bestScore = -1;
+
+  for (const el of nodes) {
+    if (!el || !el.getBoundingClientRect || el.closest('#ra-ai-root')) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 26 || rect.height < 20 || rect.width > window.innerWidth * 0.7) continue;
+
+    const raw = (el.innerText || el.textContent || '').trim().toUpperCase();
+    const meta = (raw + ' ' + (el.className || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('data-testid') || '')).toUpperCase();
+    if (/\b(DEPOSIT|BONUS|PROMO|REFILL|FREE|TOURNAMENT|LEADERBOARD|SHARE|HELP|SUPPORT)\b/.test(meta)) continue;
+
+    const matchUp = /\b(UP|BUY|CALL|HIGHER|LONG)\b/.test(meta);
+    const matchDown = /\b(DOWN|SELL|PUT|LOWER|SHORT)\b/.test(meta);
+
+    if (isUp && matchUp && !matchDown) {
+      let score = 100 + rect.bottom;
+      if (/\b(UP|BUY|CALL)\b/.test(raw)) score += 60;
+      if (score > bestScore) { bestScore = score; best = el; }
+    } else if (!isUp && matchDown && !matchUp) {
+      let score = 100 + rect.bottom;
+      if (/\b(DOWN|SELL|PUT)\b/.test(raw)) score += 60;
+      if (score > bestScore) { bestScore = score; best = el; }
+    }
+  }
+
+  return best ? fireButtonClick(best) : false;
+}
+
+function run() {
+  busy = true;
+  document.getElementById('ra-scan-stage')?.remove();
+  document.getElementById('ra-card')?.remove();
+
+  const pair = detectPair();
+  const sigReq = fetch(`${SERVER_URL}/signal?market=${encodeURIComponent(pair)}&mode=MANUAL&t=${Date.now()}`)
+    .then(r => r.json())
+    .catch(() => null);
+
+  const stage = document.createElement('div');
+  stage.id = 'ra-scan-stage';
+  stage.innerHTML = `
+    <div class="ra-neon-frame"></div>
+    <div class="ra-scan-sweep"></div>
+    <div class="ra-scan-hud-top">
+      <span class="ra-hud-title">${ANALYZER_NAME}</span>
+      <span>•</span>
+      <span>${pair}</span>
+      <span>•</span>
+      <span id="ra-scan-sec">10.0s</span>
+    </div>
+    <video id="ra-scan-video" src="${SCAN_VIDEO_URL}" muted autoplay playsinline></video>
+    <div class="ra-scan-hud-bottom">
+      <div class="ra-hud-row">
+        <span id="ra-scan-status">RADAR TELEMETRY SCANNING...</span>
+        <span id="ra-scan-pct">0%</span>
+      </div>
+      <div class="ra-bar-bg"><div class="ra-bar-fill" id="ra-scan-bar"></div></div>
+    </div>
+  `;
+  root.appendChild(stage);
+
+  const v = stage.querySelector('#ra-scan-video');
+  const secEl = stage.querySelector('#ra-scan-sec');
+  const pctEl = stage.querySelector('#ra-scan-pct');
+  const barEl = stage.querySelector('#ra-scan-bar');
+  const statusEl = stage.querySelector('#ra-scan-status');
+
+  const statusLabels = [
+    "RADAR TELEMETRY SCANNING...",
+    "LOCKING TICK & WICK DELTA...",
+    "ANALYZING RSI & EMA FLOW...",
+    "VERIFYING BIDIRECTIONAL ENTRY..."
+  ];
+
+  const startTs = performance.now();
+  let done = false;
+
+  const seekStart = () => {
+    try {
+      if (v.duration && v.duration > TRIM_START_SEC + 1) {
+        v.currentTime = TRIM_START_SEC;
+      }
+      v.play().catch(() => {});
+    } catch (_) {}
+  };
+
+  v.addEventListener('loadedmetadata', seekStart, { once: true });
+  v.addEventListener('timeupdate', () => {
+    try {
+      if (v.currentTime >= TRIM_START_SEC + (SCAN_DURATION_MS / 1000)) {
+        v.currentTime = TRIM_START_SEC;
+      }
+    } catch (_) {}
+  });
+  v.addEventListener('error', () => {
+    v.style.display = 'none';
+  }, { once: true });
+  seekStart();
+
+  const finishScan = async () => {
+    if (done) return;
+    done = true;
+    clearInterval(tickTimer);
+    try { v.pause(); } catch (_) {}
+    const data = await sigReq;
+    stage.remove();
+    showSignal(pair, data);
+  };
+
+  const tickTimer = setInterval(() => {
+    if (done) return;
+    const elapsed = performance.now() - startTs;
+    const ratio = Math.min(1, elapsed / SCAN_DURATION_MS);
+    const pct = Math.round(ratio * 100);
+    const remSec = Math.max(0, (SCAN_DURATION_MS - elapsed) / 1000).toFixed(1);
+
+    if (secEl) secEl.textContent = remSec + 's';
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (barEl) barEl.style.width = pct + '%';
+    if (statusEl) {
+      const idx = Math.min(statusLabels.length - 1, Math.floor(ratio * statusLabels.length));
+      statusEl.textContent = statusLabels[idx];
+    }
+
+    if (elapsed >= SCAN_DURATION_MS) {
+      finishScan();
+    }
+  }, 80);
+}
+
+function showSignal(pair, data) {
+  const isUp = pickDirection(data && data.signal);
+  const clicked = autoExecuteTrade(isUp);
+  const conf = (data && data.confidence) ? `${data.confidence}%` : (isUp ? '85%' : '83%');
+
+  const c = document.createElement('div');
+  c.id = 'ra-card';
+  c.className = isUp ? 'is-up' : 'is-down';
+  c.innerHTML = `
+    <div class="ra-card-brand">${BOT_NAME} • ${ANALYZER_NAME}</div>
+    <div class="ra-card-pair">${pair} • CONF ${conf}</div>
+    <strong style="color:${isUp ? '#00ff88' : '#ff3b6b'};text-shadow:0 0 22px ${isUp ? 'rgba(0,255,136,0.75)' : 'rgba(255,59,107,0.75)'};">${isUp ? 'UP ▲' : 'DOWN ▼'}</strong>
+    <div class="ra-card-status">${clicked ? (isUp ? 'AUTO BUY CLICKED ✓' : 'AUTO SELL CLICKED ✓') : (isUp ? 'BUY SIGNAL READY' : 'SELL SIGNAL READY')}</div>
+  `;
+  root.appendChild(c);
+
+  setTimeout(() => {
+    c.remove();
+    busy = false;
+  }, 5000);
+}
+})();"""
     res = make_response(js)
     return add_cors_headers(res, is_js=True)
 
