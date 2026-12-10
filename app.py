@@ -130,7 +130,7 @@ KNOWLEDGE_REGISTRY = {
 
 http_session = requests.Session()
 http_session.headers.update({
-    "User-Agent": "R-A-AI-BOT-Backend/25.0",
+    "User-Agent": "R-A-AI-BOT-Backend/26.0",
     "Accept": "application/json"
 })
 if API_REGISTRY["QUANTEX_PRO_DASHBOARD_KEY"]:
@@ -149,11 +149,11 @@ def add_cors_headers(response, is_js: bool = False):
 
 def _find_local_scan_video() -> str:
     candidates = [
-        os.path.join(BASE_DIR, "scan-video.mp4"),
         os.path.join(BASE_DIR, "video_1.mp4"),
+        os.path.join(BASE_DIR, "scan-video.mp4"),
         os.path.join(BASE_DIR, "scan.mp4"),
-        os.path.join(os.getcwd(), "scan-video.mp4"),
         os.path.join(os.getcwd(), "video_1.mp4"),
+        os.path.join(os.getcwd(), "scan-video.mp4"),
     ]
     for path in candidates:
         if os.path.isfile(path):
@@ -482,7 +482,7 @@ class LiveMarketCandleEngine:
 
 @app.route('/')
 def home():
-    res = make_response("R A AI BOT ENGINE ACTIVE - 10S RADAR SCAN & AUTO TRADE!")
+    res = make_response("R A AI BOT ENGINE ACTIVE - 10S RADAR HACK SCAN & AUTO TRADE!")
     return add_cors_headers(res)
 
 
@@ -630,7 +630,7 @@ root.innerHTML = `
 
 #ra-scan-video{
   width:100%;height:100%;object-fit:contain;background:#02050a;
-  filter:saturate(1.35) contrast(1.12);
+  filter:saturate(1.45) contrast(1.18);
 }
 
 .ra-neon-frame{
@@ -662,7 +662,7 @@ root.innerHTML = `
 .ra-scan-hud-top{
   position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:4;
   display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:999px;
-  background:rgba(5,10,20,0.82);border:1px solid rgba(0,229,255,0.55);
+  background:rgba(5,10,20,0.84);border:1px solid rgba(0,229,255,0.55);
   box-shadow:0 0 20px rgba(0,229,255,0.35);color:#fff;font-size:11px;font-weight:800;letter-spacing:1.2px;
   white-space:nowrap;
 }
@@ -674,7 +674,7 @@ root.innerHTML = `
 .ra-scan-hud-bottom{
   position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:4;
   width:min(360px,88vw);padding:10px 14px;border-radius:14px;
-  background:rgba(5,10,20,0.85);border:1px solid rgba(255,255,255,0.16);
+  background:rgba(5,10,20,0.86);border:1px solid rgba(255,255,255,0.16);
   box-shadow:0 0 24px rgba(0,0,0,0.75);color:#e2e8f0;font-size:11px;
 }
 .ra-hud-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:800;}
@@ -813,56 +813,125 @@ function autoExecuteTrade(isUp) {
   return best ? fireButtonClick(best) : false;
 }
 
-function attachFallbackVideoStream(videoEl, pair) {
+function attachHackRadarStream(videoEl, pair) {
   try {
     if (typeof videoEl.captureStream !== 'function' && typeof videoEl.mozCaptureStream !== 'function') return;
     const cvs = document.createElement('canvas');
-    cvs.width = 720;
-    cvs.height = 480;
+    cvs.width = 760;
+    cvs.height = 460;
     const ctx = cvs.getContext('2d');
-    let angle = 0;
+    let sweep = 0;
+    let tick = 0;
     let rafId = 0;
+    const palette = ['#00f5d4', '#fee440', '#00bbf9', '#f15bb5', '#00ff88'];
 
     const drawFrame = () => {
-      ctx.fillStyle = '#040812';
+      tick += 1;
+      ctx.fillStyle = '#030508';
       ctx.fillRect(0, 0, cvs.width, cvs.height);
 
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+      // Subtle tactical grid
+      ctx.strokeStyle = 'rgba(0, 245, 212, 0.08)';
       ctx.lineWidth = 1;
-      for (let x = 0; x < cvs.width; x += 40) {
+      for (let x = 0; x < cvs.width; x += 38) {
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cvs.height); ctx.stroke();
       }
-      for (let y = 0; y < cvs.height; y += 40) {
+      for (let y = 0; y < cvs.height; y += 38) {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cvs.width, y); ctx.stroke();
       }
 
-      const cx = cvs.width / 2;
-      const cy = cvs.height / 2;
-      [65, 115, 165].forEach((r, idx) => {
-        ctx.strokeStyle = idx === 1 ? '#00ff88' : '#00e5ff';
-        ctx.lineWidth = idx === 1 ? 2.5 : 1.5;
+      // Left telemetry & node breach bars
+      ctx.fillStyle = '#00f5d4';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText('SYS // BREACH CORE', 20, 32);
+      const nodes = ['CANDLE_MEM', 'TICK_BUS', 'PRICE_FEED', 'ORDER_HOOK'];
+      nodes.forEach((lbl, idx) => {
+        const y = 62 + idx * 42;
+        const activeCol = palette[(idx + Math.floor(tick / 12)) % palette.length];
+        const barW = 55 + ((Math.sin(tick * 0.14 + idx) + 1) * 48);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText(lbl, 20, y);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillRect(20, y + 6, 125, 8);
+        ctx.fillStyle = activeCol;
+        ctx.fillRect(20, y + 6, barW, 8);
+      });
+
+      // Center multi-ring radar HUD
+      const cx = cvs.width * 0.52;
+      const cy = cvs.height * 0.5;
+      const radii = [165, 138, 102, 58, 22];
+      radii.forEach((r, idx) => {
+        const col = palette[(idx + Math.floor(tick / 10)) % palette.length];
+        ctx.strokeStyle = col;
+        ctx.lineWidth = idx === 1 ? 4 : (idx === 0 ? 2 : 1.5);
         ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        if (idx === 1) {
+          ctx.arc(cx, cy, r, sweep * 0.5, sweep * 0.5 + Math.PI * 1.45);
+        } else {
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        }
         ctx.stroke();
       });
 
-      const grad = ctx.createLinearGradient(cx, cy, cx + Math.cos(angle) * 165, cy + Math.sin(angle) * 165);
-      grad.addColorStop(0, 'rgba(0, 255, 136, 0.9)');
-      grad.addColorStop(1, 'rgba(213, 0, 249, 0.0)');
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 4;
+      // Crosshair ticks
+      ctx.strokeStyle = '#fee440';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(angle) * 165, cy + Math.sin(angle) * 165);
+      ctx.moveTo(cx - 180, cy); ctx.lineTo(cx - 150, cy);
+      ctx.moveTo(cx + 150, cy); ctx.lineTo(cx + 180, cy);
+      ctx.moveTo(cx, cy - 180); ctx.lineTo(cx, cy - 150);
+      ctx.moveTo(cx, cy + 150); ctx.lineTo(cx, cy + 180);
       ctx.stroke();
 
-      ctx.fillStyle = '#00e5ff';
-      ctx.font = 'bold 16px monospace';
-      ctx.fillText(`${ANALYZER_NAME} // ${pair}`, 24, 36);
-      ctx.fillStyle = '#00ff88';
-      ctx.fillText(`RADAR VECTOR: ${(Math.sin(angle) * 100).toFixed(1)}°`, 24, cvs.height - 24);
+      // Rotating radar sweep cone
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(sweep);
+      const grad = ctx.createConicGradient ? null : null;
+      ctx.strokeStyle = '#00ff88';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(155, 0);
+      ctx.stroke();
 
-      angle += 0.08;
+      ctx.fillStyle = 'rgba(0, 255, 136, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 155, -0.35, 0.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Right mini radar & hex stream
+      const rx = cvs.width - 96;
+      const ry = 98;
+      ctx.strokeStyle = '#00bbf9';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(rx, ry, 54, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx, ry, 28, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(-sweep * 1.3);
+      ctx.fillStyle = 'rgba(254, 228, 64, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 52, -0.4, 0.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = '#f15bb5';
+      ctx.font = 'bold 11px monospace';
+      for (let i = 0; i < 6; i++) {
+        const hexVal = (((tick * 7919 + i * 104729) >>> 0) % 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+        ctx.fillText(`0x${hexVal} :: ${pair}`, cvs.width - 168, 195 + i * 22);
+      }
+
+      sweep += 0.095;
       rafId = requestAnimationFrame(drawFrame);
     };
 
@@ -870,7 +939,6 @@ function attachFallbackVideoStream(videoEl, pair) {
     videoEl.srcObject = stream;
     videoEl.play().catch(() => {});
     drawFrame();
-    videoEl.dataset.cleanupStream = '1';
     videoEl._stopFallback = () => cancelAnimationFrame(rafId);
   } catch (_) {}
 }
@@ -900,7 +968,7 @@ function run() {
     <video id="ra-scan-video" src="${SCAN_VIDEO_URL}" muted autoplay playsinline loop preload="auto"></video>
     <div class="ra-scan-hud-bottom">
       <div class="ra-hud-row">
-        <span id="ra-scan-status">RADAR TELEMETRY SCANNING...</span>
+        <span id="ra-scan-status">INFILTRATING MARKET NODES...</span>
         <span id="ra-scan-pct">0%</span>
       </div>
       <div class="ra-bar-bg"><div class="ra-bar-fill" id="ra-scan-bar"></div></div>
@@ -915,10 +983,10 @@ function run() {
   const statusEl = stage.querySelector('#ra-scan-status');
 
   const statusLabels = [
-    "RADAR TELEMETRY SCANNING...",
-    "LOCKING TICK & WICK DELTA...",
-    "ANALYZING RSI & EMA FLOW...",
-    "VERIFYING BIDIRECTIONAL ENTRY..."
+    "INFILTRATING MARKET NODES...",
+    "DECRYPTING CANDLE & TICK STREAM...",
+    "OVERRIDING RSI & EMA TELEMETRY...",
+    "LOCKING BIDIRECTIONAL ENTRY..."
   ];
 
   const startTs = performance.now();
@@ -928,7 +996,7 @@ function run() {
   const activateFallback = () => {
     if (fallbackAttached) return;
     fallbackAttached = true;
-    attachFallbackVideoStream(v, pair);
+    attachHackRadarStream(v, pair);
   };
 
   const seekStart = () => {
@@ -954,7 +1022,7 @@ function run() {
     if (!done && (!v.videoWidth || v.readyState < 2)) {
       activateFallback();
     }
-  }, 1400);
+  }, 1200);
   seekStart();
 
   const finishScan = async () => {
